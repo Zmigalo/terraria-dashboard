@@ -1,13 +1,34 @@
+// Dashboard server: serves index.html, app.js and data.json from the working directory.
 namespace dashboard
 
-pub fn greet() -> str {
-    "hello from dashboard\n"
+layer Dash.App: http.App needs { std.sys.FsSys, std.sys.Fs } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/", 0)?
+        b.add(.Get, "/app.js", 1)?
+        b.add(.Get, "/data.json", 2)?
+        b.add(.Get, "/style.css", 3)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if http.unmatched_response(req) is .Some(answer) { return answer }
+        let root: std.path.OsPath = std.path.OsPath.from_str(try { std.sys.cwd()? } catch { std.sys.IoError { .. } => "." })
+        let path: str = try { std.bytes.to_str(http.Request.path(req))? } catch { std.Malformed { .. } => "/" }
+        http.serve_file(root, path, req, http.FileOptions {})
+    }
 }
 
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
-    std.sys.Stdio.write_out(greet())?
+pub fn main() fails { std.sys.IoError, http.RouteConflict } {
+    provide { std.sys.Host, Dash.App } {
+        std.sys.Stdio.write_out("dashboard: http://localhost:8090/\n")?
+        http.serve(8090)?
+    }
 }
 
-test "greets" {
-    assert greet() == "hello from dashboard\n"
+test "serves the dashboard files" {
+    provide { std.sys.Host, Dash.App, http.Call.Loopback } {
+        let res: http.Response = http.call(.Get, "/data.json")
+        assert res.status == 200u16
+        let page: http.Response = http.call(.Get, "/")
+        assert page.status == 200u16
+    }
 }
