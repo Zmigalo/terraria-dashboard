@@ -1,13 +1,13 @@
-const CAT_ORDER = [
-  { id: "weapon", ru: "Оружие", icon: "⚔️" },
-  { id: "armor", ru: "Броня", icon: "🛡️" },
-  { id: "accessory", ru: "Аксессуары", icon: "💍" },
-  { id: "potion", ru: "Зелья", icon: "🧪" },
-  { id: "buff", ru: "Баффы", icon: "✨" },
-  { id: "ammo", ru: "Боеприпасы", icon: "🏹" },
-  { id: "minion", ru: "Миньоны и турели", icon: "🐉" },
-  { id: "support", ru: "Поддержка", icon: "🎒" },
+const COLS = [
+  { id: "weapon", ru: "Оружие", cats: ["weapon"] },
+  { id: "armor", ru: "Броня / Основные средства передвижения", cats: ["armor"] },
+  { id: "accessory", ru: "Аксессуары", cats: ["accessory"] },
+  { id: "misc", ru: "Баффы / Зелья / Боеприпасы", cats: ["potion", "buff", "ammo", "minion", "sentry", "support"] },
 ];
+const CAT_RU = {
+  weapon: "Оружие", armor: "Броня", accessory: "Аксессуар", potion: "Зелье",
+  buff: "Бафф", ammo: "Боеприпас", minion: "Миньон", sentry: "Турель", support: "Поддержка",
+};
 const CLS_COLOR = { melee: "#f7768e", ranged: "#e0af68", magic: "#bb9af7", summon: "#9ece6a", rogue: "#7dcfff" };
 const ACT_RU = { "Pre-Hardmode": "Дохардмод", Hardmode: "Хардмод", "Post-Moon Lord": "После Лунного лорда" };
 
@@ -22,16 +22,13 @@ function wikiUrl(name) {
 
 function openModal(item, stageRu, clsRu) {
   $("modalName").textContent = item.name;
+  const ic = $("modalIcon");
+  if (item.icon) { ic.src = item.icon; ic.hidden = false; } else { ic.hidden = true; }
   $("modalMeta").textContent =
-    (CAT_RU(item) || item.cat) + " · этап: " + stageRu + (clsRu ? " · класс: " + clsRu : "");
+    (CAT_RU[item.cat] || item.cat) + " · этап: " + stageRu + (clsRu ? " · класс: " + clsRu : "");
   $("modalHow").textContent = item.how;
   $("modalWiki").href = wikiUrl(item.name);
   $("modal").hidden = false;
-}
-
-function CAT_RU(item) {
-  const g = CAT_ORDER.find((c) => c.id === item.cat);
-  return g ? g.ru : item.cat;
 }
 
 // Potions live in the buff category in the data; split them out for display.
@@ -42,26 +39,39 @@ function groupItems(items) {
     (byCat[cat] = byCat[cat] || []).push(it);
   }
   const groups = [];
-  for (const c of CAT_ORDER) {
-    const list = byCat[c.id];
-    if (list && list.length) groups.push({ ...c, items: list });
+  for (const col of COLS) {
+    const list = [];
+    for (const c of col.cats) if (byCat[c]) list.push(...byCat[c]);
+    if (list.length) groups.push({ ...col, items: list });
   }
   return groups;
 }
 
-function itemChip(item, stageRu, cls) {
-  const el = document.createElement("button");
-  el.className = "chip cat-" + item.cat;
+function itemRow(item, stageRu, cls) {
+  const row = document.createElement("div");
+  row.className = "irow";
+  if (item.icon) {
+    const img = document.createElement("img");
+    img.src = item.icon;
+    img.alt = "";
+    img.loading = "lazy";
+    img.addEventListener("error", () => img.remove());
+    row.appendChild(img);
+  }
   if (activeClass === "all" && cls) {
     const badge = document.createElement("span");
     badge.className = "cls";
     badge.style.background = CLS_COLOR[cls.id] || "#888";
     badge.textContent = cls.ru[0];
-    el.appendChild(badge);
+    row.appendChild(badge);
   }
-  el.appendChild(document.createTextNode(item.name));
-  el.addEventListener("click", () => openModal(item, stageRu, cls ? cls.ru : ""));
-  return el;
+  const a = document.createElement("a");
+  a.className = "nm";
+  a.href = "#";
+  a.textContent = item.name;
+  a.addEventListener("click", (e) => { e.preventDefault(); openModal(item, stageRu, cls ? cls.ru : ""); });
+  row.appendChild(a);
+  return row;
 }
 
 function renderAdvisor(stage, cls) {
@@ -105,23 +115,31 @@ function renderStage(stage) {
   card.appendChild(head);
 
   const classes = activeClass === "all" ? data.classes : data.classes.filter((c) => c.id === activeClass);
-  for (const c of classes) {
-    const items = stage.items[c.id] || [];
-    if (!items.length) continue;
-    const groups = groupItems(items);
-    for (const g of groups) {
-      const box = document.createElement("div");
-      box.className = "group";
-      const h = document.createElement("h4");
-      h.innerHTML = "<span class=\"gicon\">" + g.icon + "</span> " + g.ru + " <span class=\"count\">" + g.items.length + "</span>";
-      box.appendChild(h);
-      const chips = document.createElement("div");
-      chips.className = "chips";
-      for (const it of g.items) chips.appendChild(itemChip(it, stage.ru, c));
-      box.appendChild(chips);
-      card.appendChild(box);
-    }
+  const table = document.createElement("table");
+  table.className = "guide";
+  const thead = document.createElement("thead");
+  const hr = document.createElement("tr");
+  for (const col of COLS) {
+    const th = document.createElement("th");
+    th.textContent = col.ru;
+    hr.appendChild(th);
   }
+  thead.appendChild(hr);
+  table.appendChild(thead);
+  const tbody = document.createElement("tbody");
+  const tr = document.createElement("tr");
+  for (const col of COLS) {
+    const td = document.createElement("td");
+    for (const c of classes) {
+      const items = stage.items[c.id] || [];
+      const groups = groupItems(items).filter((g) => g.id === col.id);
+      for (const g of groups) for (const it of g.items) td.appendChild(itemRow(it, stage.ru, c));
+    }
+    tr.appendChild(td);
+  }
+  tbody.appendChild(tr);
+  table.appendChild(tbody);
+  card.appendChild(table);
   card.insertAdjacentHTML("beforeend", renderFargo(stage) + renderAdvisor(stage, activeClass));
   return card;
 }

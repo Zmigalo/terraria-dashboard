@@ -4,6 +4,10 @@ const fs = require('fs')
 
 const ROWS = JSON.parse(fs.readFileSync('C:\\Temp\\opencode\\classsetups.json', 'utf8'))
 const ADVISOR = fs.readFileSync('C:\\Temp\\opencode\\fargo-eternity-advisor.wiki', 'utf8')
+const ICONS = {
+  ...JSON.parse(fs.readFileSync('C:\\OpenCode\\Terraria\\dashboard\\tools\\iconmap.json', 'utf8')),
+  ...JSON.parse(fs.readFileSync('C:\\OpenCode\\Terraria\\dashboard\\tools\\iconmap-extra.json', 'utf8')),
+}
 
 const CLASSES = [
   { id: 'melee', ru: 'Мечник' },
@@ -173,6 +177,8 @@ for (const row of ROWS) {
     list.push({
       name,
       cat,
+      ty: row.ty,
+      icon: ICONS[name] ? (ICONS[name].startsWith('/') ? 'https://calamitymod.wiki.gg' + ICONS[name] : ICONS[name]) : null,
       how: OVERRIDES[name] || HOW[cat](STAGES.find(s => s.id === row.p)),
     })
   }
@@ -205,6 +211,9 @@ const out = 'C:\\OpenCode\\Terraria\\dashboard\\data.json'
 fs.writeFileSync(out, JSON.stringify(data))
 const total = data.stages.reduce((n, s) => n + Object.values(s.items).reduce((m, l) => m + l.length, 0), 0)
 console.log('rows=' + ROWS.length + ' dropped=' + dropped + ' items=' + total + ' advisor=' + advisor.length + ' bytes=' + fs.statSync(out).size)
+const missingIcons = new Set()
+for (const s of data.stages) for (const l of Object.values(s.items)) for (const it of l) if (!it.icon) missingIcons.add(it.name)
+console.log('icons missing=' + missingIcons.size + (missingIcons.size ? ' ' + JSON.stringify([...missingIcons]) : ''))
 for (const s of data.stages) {
   const counts = Object.entries(s.items).map(([c, l]) => c + ':' + l.length).join(' ')
   console.log(s.id.padEnd(14) + counts)
