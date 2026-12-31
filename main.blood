@@ -6,6 +6,7 @@ layer Dash.App: http.App needs { std.sys.FsSys, std.sys.Fs } {
         b.add(.Get, "/", 0)?
         b.add(.Get, "/app.js", 1)?
         b.add(.Get, "/data.json", 2)?
+        b.add(.Get, "/data.js", 4)?
         b.add(.Get, "/style.css", 3)?
     }
 

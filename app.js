@@ -173,11 +173,9 @@ function renderTabs() {
   }
 }
 
-fetch("/data.json").then((r) => r.json()).then((j) => {
-  data = j;
-  renderTabs();
-  render();
-});
+data = window.DATA;
+renderTabs();
+render();
 
 $("modalClose").addEventListener("click", () => { $("modal").hidden = true; });
 $("modal").addEventListener("click", (e) => { if (e.target === $("modal")) $("modal").hidden = true; });

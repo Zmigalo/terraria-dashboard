@@ -209,6 +209,8 @@ const unused = Object.keys(OVERRIDES).filter(k => !usedOverrides.has(k))
 console.log('overrides used=' + usedOverrides.size + '/' + Object.keys(OVERRIDES).length + ' unused=' + JSON.stringify(unused))
 const out = 'C:\\OpenCode\\Terraria\\dashboard\\data.json'
 fs.writeFileSync(out, JSON.stringify(data))
+// data.js lets the page run from file:// without a server (fetch is blocked there).
+fs.writeFileSync('C:\\OpenCode\\Terraria\\dashboard\\data.js', 'window.DATA = ' + JSON.stringify(data) + ';')
 const total = data.stages.reduce((n, s) => n + Object.values(s.items).reduce((m, l) => m + l.length, 0), 0)
 console.log('rows=' + ROWS.length + ' dropped=' + dropped + ' items=' + total + ' advisor=' + advisor.length + ' bytes=' + fs.statSync(out).size)
 const missingIcons = new Set()
