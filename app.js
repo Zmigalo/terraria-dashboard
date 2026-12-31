@@ -1,7 +1,14 @@
-const CAT_RU = {
-  weapon: "Оружие", armor: "Броня", accessory: "Аксессуар", ammo: "Боеприпасы",
-  buff: "Бафф", minion: "Миньон", sentry: "Турель", support: "Поддержка",
-};
+const CAT_ORDER = [
+  { id: "weapon", ru: "Оружие", icon: "⚔️" },
+  { id: "armor", ru: "Броня", icon: "🛡️" },
+  { id: "accessory", ru: "Аксессуары", icon: "💍" },
+  { id: "potion", ru: "Зелья", icon: "🧪" },
+  { id: "buff", ru: "Баффы", icon: "✨" },
+  { id: "ammo", ru: "Боеприпасы", icon: "🏹" },
+  { id: "minion", ru: "Миньоны и турели", icon: "🐉" },
+  { id: "support", ru: "Поддержка", icon: "🎒" },
+];
+const CLS_COLOR = { melee: "#f7768e", ranged: "#e0af68", magic: "#bb9af7", summon: "#9ece6a", rogue: "#7dcfff" };
 const ACT_RU = { "Pre-Hardmode": "Дохардмод", Hardmode: "Хардмод", "Post-Moon Lord": "После Лунного лорда" };
 
 let data = null;
@@ -13,24 +20,48 @@ function wikiUrl(name) {
   return "https://calamitymod.wiki.gg/wiki/" + encodeURIComponent(name.replace(/ /g, "_"));
 }
 
-function openModal(item, stageRu) {
+function openModal(item, stageRu, clsRu) {
   $("modalName").textContent = item.name;
-  $("modalMeta").textContent = (CAT_RU[item.cat] || item.cat) + " · этап: " + stageRu;
+  $("modalMeta").textContent =
+    (CAT_RU(item) || item.cat) + " · этап: " + stageRu + (clsRu ? " · класс: " + clsRu : "");
   $("modalHow").textContent = item.how;
   $("modalWiki").href = wikiUrl(item.name);
   $("modal").hidden = false;
 }
 
-function itemChip(item, stageRu) {
-  const el = document.createElement("button");
-  el.className = "chip cat-" + item.cat;
-  el.textContent = item.name;
-  el.addEventListener("click", () => openModal(item, stageRu));
-  return el;
+function CAT_RU(item) {
+  const g = CAT_ORDER.find((c) => c.id === item.cat);
+  return g ? g.ru : item.cat;
 }
 
-function adviceList(rows) {
-  return rows.filter(Boolean).map((r) => "<li>" + r + "</li>").join("");
+// Potions live in the buff category in the data; split them out for display.
+function groupItems(items) {
+  const byCat = {};
+  for (const it of items) {
+    const cat = /Potion$/.test(it.name) ? "potion" : it.cat;
+    (byCat[cat] = byCat[cat] || []).push(it);
+  }
+  const groups = [];
+  for (const c of CAT_ORDER) {
+    const list = byCat[c.id];
+    if (list && list.length) groups.push({ ...c, items: list });
+  }
+  return groups;
+}
+
+function itemChip(item, stageRu, cls) {
+  const el = document.createElement("button");
+  el.className = "chip cat-" + item.cat;
+  if (activeClass === "all" && cls) {
+    const badge = document.createElement("span");
+    badge.className = "cls";
+    badge.style.background = CLS_COLOR[cls.id] || "#888";
+    badge.textContent = cls.ru[0];
+    el.appendChild(badge);
+  }
+  el.appendChild(document.createTextNode(item.name));
+  el.addEventListener("click", () => openModal(item, stageRu, cls ? cls.ru : ""));
+  return el;
 }
 
 function renderAdvisor(stage, cls) {
@@ -73,20 +104,24 @@ function renderStage(stage) {
   head.innerHTML = "<h3>" + stage.ru + "</h3><p class=\"gate\">" + stage.gate + "</p>";
   card.appendChild(head);
 
-  const grid = document.createElement("div");
-  grid.className = "grid";
   const classes = activeClass === "all" ? data.classes : data.classes.filter((c) => c.id === activeClass);
   for (const c of classes) {
     const items = stage.items[c.id] || [];
-    const col = document.createElement("div");
-    col.className = "col";
-    const h = document.createElement("h4");
-    h.textContent = c.ru + " (" + items.length + ")";
-    col.appendChild(h);
-    for (const it of items) col.appendChild(itemChip(it, stage.ru));
-    grid.appendChild(col);
+    if (!items.length) continue;
+    const groups = groupItems(items);
+    for (const g of groups) {
+      const box = document.createElement("div");
+      box.className = "group";
+      const h = document.createElement("h4");
+      h.innerHTML = "<span class=\"gicon\">" + g.icon + "</span> " + g.ru + " <span class=\"count\">" + g.items.length + "</span>";
+      box.appendChild(h);
+      const chips = document.createElement("div");
+      chips.className = "chips";
+      for (const it of g.items) chips.appendChild(itemChip(it, stage.ru, c));
+      box.appendChild(chips);
+      card.appendChild(box);
+    }
   }
-  card.appendChild(grid);
   card.insertAdjacentHTML("beforeend", renderFargo(stage) + renderAdvisor(stage, activeClass));
   return card;
 }
@@ -109,6 +144,7 @@ function render() {
 
 function renderTabs() {
   const nav = $("classTabs");
+  nav.innerHTML = "";
   const tabs = [{ id: "all", ru: "Все" }].concat(data.classes);
   for (const t of tabs) {
     const b = document.createElement("button");
